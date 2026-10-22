@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BDD: Reqnroll — наступник SpecFlow, та сама мова Gherkin.
+         Пакет Reqnroll.MsTest підтягує і сам Reqnroll, і зв'язку з MSTest,
+         і генератор коду з .feature-файлів. -->
+    <PackageReference Include="Reqnroll.MsTest" Version="3.3.4" />
+
+    <!-- Клієнт HTTP, задано темою роботи -->
+    <PackageReference Include="RestSharp" Version="114.0.0" />
+
+    <!-- Запуск тестів у Test Explorer -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.11.1" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.11.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="reqnroll.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

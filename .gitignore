@@ -1,0 +1,15 @@
+# Результати збірки
+bin/
+obj/
+
+# Код, згенерований Reqnroll з файлів .feature
+*.feature.cs
+
+# Службові файли Visual Studio
+.vs/
+*.user
+
+# Журнали прогону тестів
+TestResults/
+testrun.txt
+testrun.trx
