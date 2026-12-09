@@ -8,14 +8,6 @@ using Reqnroll;
 
 namespace ApiTests.StepDefinitions
 {
-    /// <summary>
-    /// Кроки другого завдання — пошук у каталозі книг Open Library.
-    ///
-    /// Перевірки кодів відповіді й формату винесені у спільний клас
-    /// CommonStepDefinitions, тому тут лишилися тільки кроки, що
-    /// стосуються саме каталогу: скільки знайдено, які поля заповнені,
-    /// чи не повторюються сторінки.
-    /// </summary>
     [Binding]
     public class LibraryStepDefinitions
     {
@@ -28,9 +20,7 @@ namespace ApiTests.StepDefinitions
             _client = client;
         }
 
-        // ====================================================================
-        //  When
-        // ====================================================================
+        //  When ====================================================================
 
         [When("I search the library for books titled {string}")]
         public void WhenISearchTheLibraryForBooksTitled(string title)
@@ -38,11 +28,7 @@ namespace ApiTests.StepDefinitions
             Search(title, null, null);
         }
 
-        /// <summary>
-        /// Розмір сторінки і зсув приймаються як текст, щоб сценарій міг
-        /// надіслати й некоректне значення на зразок "-5" рівно в тому
-        /// вигляді, в якому воно написане.
-        /// </summary>
+        // "-5" - там може бути і таке, тому параметр рядок
         [When("I search the library for books titled {string} with limit {string} and offset {string}")]
         public void WhenISearchTheLibraryForBooksTitledWithLimitAndOffset(
             string title, string limit, string offset)
@@ -65,9 +51,8 @@ namespace ApiTests.StepDefinitions
             _state.LastIsbnBook = response.Data;
         }
 
-        // ====================================================================
-        //  Then
-        // ====================================================================
+        
+        //  Then ====================================================================
 
         [Then("at least one book was found")]
         public void ThenAtLeastOneBookWasFound()
@@ -98,7 +83,7 @@ namespace ApiTests.StepDefinitions
         public void ThenAtLeastOneOfTheFoundTitlesContains(string fragment)
         {
             var documents = RequireDocuments();
-            var needle = fragment.ToLowerInvariant();
+            var needle = fragment.ToLowerInvariant(); // needle — що шукаємо ( в нашому випадку фрагмент назви)
 
             var matches = documents.Any(document =>
                 document.Title != null && document.Title.ToLowerInvariant().Contains(needle));
@@ -108,19 +93,7 @@ namespace ApiTests.StepDefinitions
                 string.Join(" | ", documents.Select(document => document.Title)));
         }
 
-        /// <summary>
-        /// Ключ і назва — це те, чим твір узагалі ідентифікується, тому
-        /// вони мають бути в кожному записі.
-        ///
-        /// Поля author_name тут навмисно немає. Перша версія перевірки
-        /// вимагала автора в кожному записі й упала на десятому результаті:
-        /// у відкритому каталозі, який наповнює спільнота, трапляються
-        /// твори без зазначеного автора. Вимога «сервіс повертає
-        /// запрошені поля» не означає «кожне поле завжди заповнене», і
-        /// тест не повинен вимагати більше, ніж вимога. Той самий
-        /// принцип, за яким у першому завданні перевіряється клас 4xx,
-        /// а не конкретний код.
-        /// </summary>
+        
         [Then("every found record has a key and a title")]
         public void ThenEveryFoundRecordHasAKeyAndATitle()
         {
@@ -139,41 +112,18 @@ namespace ApiTests.StepDefinitions
             }
         }
 
-        /// <summary>
-        /// Перевірка контракту параметра fields: сервіс має повернути
-        /// саме запрошені поля й нічого зайвого. Без цього параметра
-        /// кожен запис важив би десятки кілобайтів, тому обіцянка
-        /// звузити відповідь — частина контракту, а не дрібниця.
-        ///
-        /// Перевірка робиться по сирому тексту відповіді, а не по
-        /// моделі: модель мовчки ігнорує невідомі поля, тому зайве поле
-        /// через неї не побачити.
-        /// </summary>
         [Then("the records contain only the requested fields")]
         public void ThenTheRecordsContainOnlyTheRequestedFields()
         {
-            var requested = new System.Collections.Generic.HashSet<string>(
-                new[] { "key", "title", "author_name", "first_publish_year" });
+            var documents = RequireDocuments();
 
-            var content = _state.RequireLastResponse().Content;
-
-            using (var parsed = System.Text.Json.JsonDocument.Parse(content))
+            for (var index = 0; index < documents.Count; index++)
             {
-                var documents = parsed.RootElement.GetProperty("docs");
-                var position = 0;
+                var extra = documents[index].ExtraFields;
 
-                foreach (var document in documents.EnumerateArray())
-                {
-                    position++;
-
-                    foreach (var field in document.EnumerateObject())
-                    {
-                        Assert.IsTrue(requested.Contains(field.Name),
-                            "Запис №" + position + " містить поле \"" + field.Name +
-                            "\", якого запит не просив. Запитані поля: " +
-                            string.Join(", ", requested) + ".");
-                    }
-                }
+                Assert.AreEqual(0, extra.Count,
+                    "Запис №" + (index + 1) + " містить поля, яких запит не просив: " +
+                    string.Join(", ", extra.Keys) + ".");
             }
         }
 
@@ -231,9 +181,9 @@ namespace ApiTests.StepDefinitions
                 "Книга знайдена, але поле title порожнє.");
         }
 
-        // ====================================================================
+        
         //  Допоміжні методи
-        // ====================================================================
+        
 
         private void Search(string title, string limit, string offset)
         {

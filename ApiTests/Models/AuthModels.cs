@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace ApiTests.Models
 {
-    /// <summary>Облікові дані для отримання токена.</summary>
+    
     public class AuthRequest
     {
         [JsonPropertyName("username")]
@@ -13,13 +13,7 @@ namespace ApiTests.Models
     }
 
     /// <summary>
-    /// Відповідь на спробу авторизації.
-    ///
-    /// Заповнене буде рівно одне з двох полів: Token при успіху або
-    /// Reason при відмові. Обидва описані в одній моделі навмисно —
-    /// саме тому, що API в обох випадках повертає код 200, і відрізнити
-    /// успіх від відмови можна лише за вмістом тіла. Це зафіксовано
-    /// як дефект Д4.
+    /// дефект Д4. 200 
     /// </summary>
     public class AuthResponse
     {

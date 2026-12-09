@@ -9,17 +9,6 @@ using Reqnroll;
 
 namespace ApiTests.StepDefinitions
 {
-    /// <summary>
-    /// Кроки першого завдання — CRUD-операції сервісу бронювань.
-    ///
-    /// Жоден крок не звертається до RestSharp і не знає адрес endpoint-ів:
-    /// він лише викликає метод клієнта й зберігає результат у пам'яті
-    /// сценарію. Це той самий поділ, що й у ЛР2 між кроками та Page Object.
-    ///
-    /// Reqnroll сам створює цей клас для кожного сценарію й передає в
-    /// конструктор пам'ять сценарію та клієнта — тому поля можна
-    /// позначити readonly і не думати про їхній життєвий цикл.
-    /// </summary>
     [Binding]
     public class BookingStepDefinitions
     {
@@ -32,18 +21,9 @@ namespace ApiTests.StepDefinitions
             _client = client;
         }
 
-        // ====================================================================
-        //  Given — підготовка сценарію
-        //
-        //  Жоден крок Given не записує відповідь у LastResponse. Це зроблено
-        //  навмисно: інакше перевірка «код відповіді 200» могла б випадково
-        //  перевірити результат підготовки замість результату дії. Замість
-        //  перевірок підготовка використовує «сторожові» винятки з текстом
-        //  «ПЕРЕДУМОВА НЕ ВИКОНАНА», щоб невдала підготовка ніколи не
-        //  виглядала як знайдений дефект.
-        // ====================================================================
+        //   Given ====================================================================
 
-        [Given("a booking payload:")]
+        [Given("a booking payload:")] 
         public void GivenABookingPayload(DataTable table)
         {
             _state.RequestBooking = BookingFactory.FromTable(table);
@@ -87,9 +67,7 @@ namespace ApiTests.StepDefinitions
             _state.Token = response.Data.Token;
         }
 
-        // ====================================================================
-        //  When — дія, результат якої перевіряють кроки Then
-        // ====================================================================
+        //  When ====================================================================
 
         [When("I ping the service")]
         public void WhenIPingTheService()
@@ -164,13 +142,7 @@ namespace ApiTests.StepDefinitions
             _state.LastBooking = response.Data;
         }
 
-        /// <summary>
-        /// Часткова зміна. Значення з таблиці надсилаються як текст — саме
-        /// так, як їх написано у сценарії, без спроби вгадати тип. Для
-        /// сценарію, що змінює ім'я, це природно; якщо колись знадобиться
-        /// змінити число, це вимагатиме окремого кроку, і так і має бути —
-        /// тест не повинен тихо перетворювати дані за спиною сценарію.
-        /// </summary>
+        
         [When("I change only the following fields of the booking:")]
         public void WhenIChangeOnlyTheFollowingFieldsOfTheBooking(DataTable table)
         {
@@ -197,8 +169,6 @@ namespace ApiTests.StepDefinitions
 
             _state.LastResponse = _client.DeleteBooking(bookingId, _state.RequireToken());
 
-            // Запис уже видалено самим сценарієм, тому прибирання після
-            // сценарію не повинно намагатися видалити його вдруге.
             _state.CreatedBookingIds.Remove(bookingId);
         }
 
@@ -222,9 +192,7 @@ namespace ApiTests.StepDefinitions
             }
         }
 
-        // ====================================================================
-        //  Then — перевірки
-        // ====================================================================
+        // Then ====================================================================
 
         [Then("the response contains a booking identifier")]
         public void ThenTheResponseContainsABookingIdentifier()
@@ -252,12 +220,6 @@ namespace ApiTests.StepDefinitions
                 RequireReplacement(), _state.LastBooking, "бронювання у відповіді");
         }
 
-        /// <summary>
-        /// Повторне читання після зміни. Потрібне тому, що відповідь на PUT
-        /// могла б показати нові дані, фактично їх не зберігши: сервіс
-        /// просто повернув би назад те, що отримав. Перевіркою є саме
-        /// окремий запит GET.
-        /// </summary>
         [Then("reading the booking again returns the replacement")]
         public void ThenReadingTheBookingAgainReturnsTheReplacement()
         {
@@ -332,9 +294,7 @@ namespace ApiTests.StepDefinitions
                 "Невдала спроба входу не повинна повертати токен, а отримано \"" + token + "\".");
         }
 
-        // ====================================================================
-        //  Допоміжні методи
-        // ====================================================================
+        // Допоміжні методи ====================================================================
 
         private Booking RequirePayload()
         {
@@ -387,8 +347,6 @@ namespace ApiTests.StepDefinitions
             _state.LastCreateResult = response.Data;
             _state.LastBooking = response.Data == null ? null : response.Data.Booking;
 
-            // Навіть якщо сценарій очікував відмови, а сервіс усе одно
-            // створив запис, цей запис треба прибрати після сценарію.
             if (response.Data != null && response.Data.BookingId > 0)
             {
                 RememberCreatedBooking(response.Data.BookingId);

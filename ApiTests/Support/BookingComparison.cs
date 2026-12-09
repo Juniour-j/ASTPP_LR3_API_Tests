@@ -5,15 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ApiTests.Support
 {
-    /// <summary>
-    /// Поле за полем порівнює очікуване бронювання з тим, що повернув сервіс.
-    ///
-    /// Навіщо окремий клас, а не Assert.AreEqual над об'єктами: порівняння
-    /// об'єктів цілком сказало б лише «не збігається», і довелося б гадати,
-    /// яке саме поле зіпсоване. Тут кожне поле перевіряється окремо, тому
-    /// повідомлення про падіння прямо називає поле, очікуване й отримане
-    /// значення.
-    /// </summary>
+    
     public static class BookingComparison
     {
         public static void AssertEqual(Booking expected, Booking actual, string context)
@@ -21,11 +13,7 @@ namespace ApiTests.Support
             AssertEqual(expected, actual, context, new List<string>());
         }
 
-        /// <param name="ignoredFields">
-        /// Поля, які перевіряти не потрібно. Використовується після
-        /// часткової зміни PATCH: змінені поля перевіряє окремий крок,
-        /// а цей перевіряє, що решта лишилася незмінною.
-        /// </param>
+        // для патчу 
         public static void AssertEqual(
             Booking expected, Booking actual, string context, ICollection<string> ignoredFields)
         {

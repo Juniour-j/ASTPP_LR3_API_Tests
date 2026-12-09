@@ -4,13 +4,6 @@ using Reqnroll;
 
 namespace ApiTests.Support
 {
-    /// <summary>
-    /// Збирає модель бронювання з таблиці Gherkin.
-    ///
-    /// Винесено в окремий клас, щоб той самий розбір таблиці
-    /// використовували і крок «дано бронювання», і крок «заміни
-    /// бронювання на», і не дублювали код.
-    /// </summary>
     public static class BookingFactory
     {
         public static Booking FromTable(DataTable table)
@@ -32,14 +25,7 @@ namespace ApiTests.Support
             };
         }
 
-        /// <summary>
-        /// Розбір числа з явною вказівкою InvariantCulture.
-        ///
-        /// Та сама причина, через яку у reqnroll.json задано
-        /// bindingCulture en-US: на українській локалі Windows розбір
-        /// за замовчуванням очікував би кому замість точки. Явна культура
-        /// робить результат однаковим на будь-якій машині.
-        /// </summary>
+        
         private static int? ParsePrice(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw))

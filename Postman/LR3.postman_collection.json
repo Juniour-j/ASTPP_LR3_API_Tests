@@ -1,0 +1,1440 @@
+{
+  "info": {
+    "_postman_id": "9b3b68c9-716a-4c21-baa3-ba48da4b9f70",
+    "name": "ЛР3 — Web API (restful-booker + Open Library)",
+    "description": "# ЛР3 — тестування Web API\n\nТі самі перевірки, що й у проєкті ApiTests (RestSharp + Reqnroll), але у вигляді запитів Postman, які можна запускати по одному або всі разом.\n\n**Як запустити все:** правий клік на колекції → *Run collection* → *Run*. Запити виконуються по черзі й передають одне одному токен і id бронювання через змінні колекції.\n\n**Очікуваний результат:** усі запити зелені, крім п’яти, позначених ❌ — це знайдені дефекти Д1–Д5. Кожне очікування взято з вимоги (документація сервісу, RFC 9110 або предметна область), а не з того, як сервіс поводиться.\n\n**Опис кожного запиту** — на вкладці документації праворуч: звідки взята вимога і що відбувається насправді.\n\nРепозиторій: https://github.com/Juniour-j/ASTPP_LR3_API_Tests\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. restful-booker — CRUD, захист, авторизація",
+      "description": "Завдання 1: операції над бронюваннями в порядку життя одного запису — створення, читання, пошук, заміна, часткова зміна, спроби без токена, видалення.",
+      "item": [
+        {
+          "name": "00 · Ping — сервіс працює",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 201 — як у документації\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ping"
+              ]
+            },
+            "description": "**Вимога:** документація HealthCheck — `Response: HTTP/1.1 201 Created`.\n\nКод 201 для GET суперечить RFC 9110, але він задокументований, тому очікуємо саме його. Це зауваження до документації, а не дефект."
+          }
+        },
+        {
+          "name": "01 · Токен — правильні облікові дані",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200 — як у документації\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"у відповіді є непорожній token\", () => pm.expect(body.token).to.be.a(\"string\").and.not.empty);",
+                  "if (body.token) pm.collectionVariables.set(\"token\", body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "description": "**Вимога:** документація CreateToken — `Success 200`, поле `token`.\n\nТокен зберігається в змінну колекції `token` і використовується далі для PUT, PATCH і DELETE.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "02 · Токен — неправильний пароль  ❌ Д1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 401 — невдала автентифікація (дефект Д1)\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"токена у відповіді немає\", () => pm.expect(pm.response.json().token).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "description": "**Вимога:** RFC 9110 §15.5.2 — запит без дійсних облікових даних отримує `401 Unauthorized`. До того ж документація описує код 200 лише з полем `token`.\n\n**Фактично:** `200 OK` і тіло `{\"reason\":\"Bad credentials\"}` — код успіху без токена. **Дефект Д1.**",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"definitely-not-the-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "03 · Створити бронювання",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200 — як у документації\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const sent = JSON.parse(pm.request.body.raw);",
+                  "pm.test(\"є додатний bookingid\", () => pm.expect(body.bookingid).to.be.above(0));",
+                  "pm.test(\"збережено рівно те, що надіслано\", () => pm.expect(body.booking).to.eql(sent));",
+                  "pm.collectionVariables.set(\"bookingId\", body.bookingid);",
+                  "pm.collectionVariables.set(\"payload\", JSON.stringify(sent));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "**Вимога:** документація CreateBooking — `Success 200`, у тілі `bookingid` і копія збереженого `booking`.\n\nІдентифікатор зберігається в `bookingId` для наступних запитів.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Nazar\",\n  \"lastname\": \"Vykovych\",\n  \"totalprice\": 120,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2026-11-01\",\n    \"checkout\": \"2026-11-05\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "04 · Прочитати бронювання за id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"усі сім полів збігаються з надісланими\", () =>",
+                  "    pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get(\"payload\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Вимога:** документація GetBooking — `Success 200` з усіма полями бронювання."
+          }
+        },
+        {
+          "name": "05 · Список усіх id містить нове бронювання",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const id = Number(pm.collectionVariables.get(\"bookingId\"));",
+                  "pm.test(\"у списку є створене бронювання\", () =>",
+                  "    pm.expect(pm.response.json().map(x => x.bookingid)).to.include(id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "**Вимога:** документація GetBookingIds — масив об'єктів з полем `bookingid`."
+          }
+        },
+        {
+          "name": "06 · Фільтр за ім'ям гостя знаходить бронювання",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const id = Number(pm.collectionVariables.get(\"bookingId\"));",
+                  "pm.test(\"серед знайдених є наше бронювання\", () =>",
+                  "    pm.expect(pm.response.json().map(x => x.bookingid)).to.include(id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking?firstname=Nazar&lastname=Vykovych",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "Nazar"
+                },
+                {
+                  "key": "lastname",
+                  "value": "Vykovych"
+                }
+              ]
+            },
+            "description": "**Вимога:** документація GetBookingIds — параметри `firstname` і `lastname` повертають підмножину бронювань."
+          }
+        },
+        {
+          "name": "07 · Фільтр за неіснуючим ім'ям — порожньо",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"список порожній\", () => pm.expect(pm.response.json()).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking?firstname=Qwertyuiop&lastname=Zxcvbnmasd",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "Qwertyuiop"
+                },
+                {
+                  "key": "lastname",
+                  "value": "Zxcvbnmasd"
+                }
+              ]
+            },
+            "description": "**Вимога:** якщо збігів немає, підмножина порожня, а не помилка."
+          }
+        },
+        {
+          "name": "08 · Повна заміна (PUT) з токеном",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const sent = JSON.parse(pm.request.body.raw);",
+                  "pm.test(\"у відповіді — нові дані\", () => pm.expect(pm.response.json()).to.eql(sent));",
+                  "pm.collectionVariables.set(\"replacement\", JSON.stringify(sent));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Вимога:** документація UpdateBooking — `Success 200`, у тілі оновлене бронювання. Токен передається в заголовку `Cookie: token=…`, як описано в документації.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Ostap\",\n  \"lastname\": \"Shevchuk\",\n  \"totalprice\": 450,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2026-12-10\",\n    \"checkout\": \"2026-12-20\"\n  },\n  \"additionalneeds\": \"Late check-in\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "09 · Повторне читання після PUT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"сервер справді зберіг заміну\", () =>",
+                  "    pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get(\"replacement\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Навіщо:** відповідь на PUT могла б просто повторити надіслане, нічого не зберігши. Перевіркою збереження є окремий GET."
+          }
+        },
+        {
+          "name": "10 · Часткова зміна (PATCH) одного поля",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const expected = Object.assign({}, JSON.parse(pm.collectionVariables.get(\"replacement\")), {firstname: \"Patched\"});",
+                  "pm.test(\"firstname = Patched\", () => pm.expect(body.firstname).to.eql(\"Patched\"));",
+                  "pm.test(\"решта полів не змінилась\", () => pm.expect(body).to.eql(expected));",
+                  "pm.collectionVariables.set(\"current\", JSON.stringify(body));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Вимога:** документація PartialUpdateBooking — усі поля тіла optional. Отже поля, яких у запиті не було, мають лишитися без змін.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Patched\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 · PUT без токена — відхилено",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код класу 4xx — запит відхилено\", () => pm.expect(pm.response.code, \"очікувався код класу 4xx\").to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Вимога:** операція потребує токена, тому без нього має бути відхилена з вини клієнта (клас 4xx). Конкретний код документація не обіцяє — сервіс повертає 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Hacked\",\n  \"lastname\": \"Hacked\",\n  \"totalprice\": 1,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2020-01-01\",\n    \"checkout\": \"2020-01-02\"\n  },\n  \"additionalneeds\": \"None\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12 · Дані після невдалого PUT не змінились",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"бронювання таке саме, як до спроби\", () =>",
+                  "    pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get(\"current\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Перевірка другої половини вимоги: відхилена операція не повинна нічого змінити."
+          }
+        },
+        {
+          "name": "13 · DELETE без токена — відхилено",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код класу 4xx — запит відхилено\", () => pm.expect(pm.response.code, \"очікувався код класу 4xx\").to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Вимога:** видалення захищене токеном — без нього клас 4xx."
+          }
+        },
+        {
+          "name": "14 · Бронювання після невдалого DELETE існує",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200 — запис на місці\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"дані не змінились\", () =>",
+                  "    pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get(\"current\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Відхилене видалення не повинно нічого видалити."
+          }
+        },
+        {
+          "name": "15 · Видалити бронювання з токеном",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 201 — як у документації\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Вимога:** документація DeleteBooking — `Response: HTTP/1.1 201 Created`.\n\nКод 201 на видалення суперечить RFC 9110 (там 204), але задокументований — тому це зауваження до документації, а не дефект."
+          }
+        },
+        {
+          "name": "16 · Після видалення бронювання недоступне",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "**Вимога:** семантика HTTP — видаленого ресурсу немає: `404 Not Found`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. restful-booker — перевірка вхідних даних",
+      "description": "Некоректні дані мають бути відхилені з вини клієнта (клас 4xx). Сервіс їх приймає — дефекти Д2–Д5. Останній запит прибирає створене.",
+      "item": [
+        {
+          "name": "17 · Без обов'язкового firstname  ❌ Д2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код класу 4xx — помилка клієнта (дефект Д2)\", () => pm.expect(pm.response.code, \"очікувався код класу 4xx\").to.be.within(400, 499));",
+                  "",
+                  "// Якщо сервіс усупереч вимозі створив запис — запам'ятати, щоб прибрати в кінці",
+                  "if (pm.response.code === 200) {",
+                  "    const created = pm.response.json();",
+                  "    if (created && created.bookingid) {",
+                  "        const ids = JSON.parse(pm.collectionVariables.get(\"createdIds\") || \"[]\");",
+                  "        ids.push(created.bookingid);",
+                  "        pm.collectionVariables.set(\"createdIds\", JSON.stringify(ids));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "**Вимога:** у документації CreateBooking поле `firstname` не позначене як optional (на відміну від PartialUpdateBooking). Запит без нього — помилка клієнта, клас 4xx.\n\n**Фактично:** `500 Internal Server Error` — сервіс звинувачує себе замість клієнта. **Дефект Д2.**",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastname\": \"Vykovych\",\n  \"totalprice\": 120,\n  \"depositpaid\": true,\n  \"bookingdates\": { \"checkin\": \"2026-11-01\", \"checkout\": \"2026-11-05\" },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "18 · Ціна текстом замість числа  ❌ Д3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код класу 4xx — порушено тип поля (дефект Д3)\", () => pm.expect(pm.response.code, \"очікувався код класу 4xx\").to.be.within(400, 499));",
+                  "",
+                  "// Якщо сервіс усупереч вимозі створив запис — запам'ятати, щоб прибрати в кінці",
+                  "if (pm.response.code === 200) {",
+                  "    const created = pm.response.json();",
+                  "    if (created && created.bookingid) {",
+                  "        const ids = JSON.parse(pm.collectionVariables.get(\"createdIds\") || \"[]\");",
+                  "        ids.push(created.bookingid);",
+                  "        pm.collectionVariables.set(\"createdIds\", JSON.stringify(ids));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "**Вимога:** документація оголошує `totalprice` типу Number. Рядок `\"abc\"` типу не відповідає — запит має бути відхилений.\n\n**Фактично:** `200 OK`, бронювання створено, ціна збережена як `null`. **Дефект Д3** — дані мовчки спотворюються.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Nazar\",\n  \"lastname\": \"Vykovych\",\n  \"totalprice\": \"abc\",\n  \"depositpaid\": true,\n  \"bookingdates\": { \"checkin\": \"2026-11-01\", \"checkout\": \"2026-11-05\" },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "19 · Від'ємна ціна  ❌ Д4",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код класу 4xx — неможлива ціна (дефект Д4)\", () => pm.expect(pm.response.code, \"очікувався код класу 4xx\").to.be.within(400, 499));",
+                  "",
+                  "// Якщо сервіс усупереч вимозі створив запис — запам'ятати, щоб прибрати в кінці",
+                  "if (pm.response.code === 200) {",
+                  "    const created = pm.response.json();",
+                  "    if (created && created.bookingid) {",
+                  "        const ids = JSON.parse(pm.collectionVariables.get(\"createdIds\") || \"[]\");",
+                  "        ids.push(created.bookingid);",
+                  "        pm.collectionVariables.set(\"createdIds\", JSON.stringify(ids));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "**Вимога (предметна область):** ціна проживання не може бути від'ємною — інакше готель винен гостю.\n\n**Фактично:** `200 OK`, бронювання створено з ціною −500. **Дефект Д4.**",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Nazar\",\n  \"lastname\": \"Vykovych\",\n  \"totalprice\": -500,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2026-11-01\",\n    \"checkout\": \"2026-11-05\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "20 · Виїзд раніше заїзду  ❌ Д5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код класу 4xx — неможливі дати (дефект Д5)\", () => pm.expect(pm.response.code, \"очікувався код класу 4xx\").to.be.within(400, 499));",
+                  "",
+                  "// Якщо сервіс усупереч вимозі створив запис — запам'ятати, щоб прибрати в кінці",
+                  "if (pm.response.code === 200) {",
+                  "    const created = pm.response.json();",
+                  "    if (created && created.bookingid) {",
+                  "        const ids = JSON.parse(pm.collectionVariables.get(\"createdIds\") || \"[]\");",
+                  "        ids.push(created.bookingid);",
+                  "        pm.collectionVariables.set(\"createdIds\", JSON.stringify(ids));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "**Вимога (предметна область):** проміжку, що закінчується раніше, ніж починається, не існує.\n\n**Фактично:** `200 OK`, дати збережено як є. **Дефект Д5.**",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Nazar\",\n  \"lastname\": \"Vykovych\",\n  \"totalprice\": 120,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2026-11-10\",\n    \"checkout\": \"2026-11-02\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "21 · Прибирання — видалити записи, створені дефектами",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = JSON.parse(pm.collectionVariables.get(\"createdIds\") || \"[]\");",
+                  "const base = pm.variables.get(\"baseUrl\");",
+                  "const token = pm.collectionVariables.get(\"token\");",
+                  "ids.forEach(id => {",
+                  "    pm.sendRequest({",
+                  "        url: base + \"/booking/\" + id,",
+                  "        method: \"DELETE\",",
+                  "        header: { \"Cookie\": \"token=\" + token, \"Accept\": \"application/json\" }",
+                  "    }, (err, res) => console.log(\"прибирання: бронювання \" + id + \" → \" + (err ? err.message : res.code)));",
+                  "});",
+                  "pm.collectionVariables.set(\"createdIds\", \"[]\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"прибирання виконано\", () => pm.expect(JSON.parse(pm.collectionVariables.get(\"createdIds\") || \"[]\")).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ping"
+              ]
+            },
+            "description": "Службовий запит, не перевірка вимоги. Перед ним скрипт видаляє бронювання, які сервіс створив усупереч очікуванням у запитах 18–20, — щоб на спільному навчальному сервері не накопичувалось сміття. Аналог хука `[AfterScenario]` у проєкті."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Open Library — категорія Books",
+      "description": "Завдання 2: пошук, посторінковий вивід і книга за ISBN. Лише задокументовані параметри: q, fields, limit, offset.",
+      "item": [
+        {
+          "name": "22 · Пошук за назвою",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"щось знайдено\", () => { pm.expect(body.numFound).to.be.above(0); pm.expect(body.docs).to.not.be.empty; });",
+                  "pm.test(\"серед назв є «Hobbit»\", () => pm.expect(body.docs.some(d => (d.title || \"\").toLowerCase().includes(\"hobbit\"))).to.be.true);",
+                  "pm.test(\"кожен запис має key і title\", () => body.docs.forEach(d => { pm.expect(d.key).to.be.a(\"string\").and.not.empty; pm.expect(d.title).to.be.a(\"string\").and.not.empty; }));",
+                  "const allowed = [\"key\", \"title\", \"author_name\", \"first_publish_year\"];",
+                  "pm.test(\"лише запитані поля — нічого зайвого\", () => body.docs.forEach(d => pm.expect(allowed).to.include.members(Object.keys(d))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/search.json?q=title:\"The Hobbit\"&fields=key,title,author_name,first_publish_year",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "search.json"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "title:\"The Hobbit\""
+                },
+                {
+                  "key": "fields",
+                  "value": "key,title,author_name,first_publish_year"
+                }
+              ]
+            },
+            "description": "**Вимога:** документація Search API — `q` задає запит, `fields` — які поля повернути.\n\nПеревіряється і результат, і контракт `fields`: кожен запис має ключ і назву, і жодного поля, якого не просили. Автора не вимагаємо — у відкритому каталозі бувають твори без нього."
+          }
+        },
+        {
+          "name": "23 · Пошук неіснуючої назви — порожньо",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"numFound = 0 і docs порожній\", () => { pm.expect(body.numFound).to.eql(0); pm.expect(body.docs).to.have.lengthOf(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/search.json?q=title:\"Zzzqqqxyw Nonexistent Book\"&fields=key,title,author_name,first_publish_year",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "search.json"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "title:\"Zzzqqqxyw Nonexistent Book\""
+                },
+                {
+                  "key": "fields",
+                  "value": "key,title,author_name,first_publish_year"
+                }
+              ]
+            },
+            "description": "**Вимога:** відсутність збігів — не помилка: код 200 і нуль записів."
+          }
+        },
+        {
+          "name": "24 · Сторінка: limit 5, offset 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"рівно 5 записів\", () => pm.expect(body.docs).to.have.lengthOf(5));",
+                  "pm.test(\"start = 0\", () => pm.expect(body.start).to.eql(0));",
+                  "pm.collectionVariables.set(\"page1Keys\", JSON.stringify(body.docs.map(d => d.key)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/search.json?q=title:\"The Hobbit\"&fields=key,title,author_name,first_publish_year&limit=5&offset=0",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "search.json"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "title:\"The Hobbit\""
+                },
+                {
+                  "key": "fields",
+                  "value": "key,title,author_name,first_publish_year"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "**Вимога:** документація — `offset / limit: Use for pagination`. Ключі цієї сторінки запам'ятовуються, щоб наступна перевірила, що записи не повторюються."
+          }
+        },
+        {
+          "name": "25 · Сторінка: limit 5, offset 5 — без повторів",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"рівно 5 записів\", () => pm.expect(body.docs).to.have.lengthOf(5));",
+                  "pm.test(\"start = 5\", () => pm.expect(body.start).to.eql(5));",
+                  "const first = JSON.parse(pm.collectionVariables.get(\"page1Keys\") || \"[]\");",
+                  "pm.test(\"жодного запису з першої сторінки\", () => body.docs.forEach(d => pm.expect(first).to.not.include(d.key)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/search.json?q=title:\"The Hobbit\"&fields=key,title,author_name,first_publish_year&limit=5&offset=5",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "search.json"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "title:\"The Hobbit\""
+                },
+                {
+                  "key": "fields",
+                  "value": "key,title,author_name,first_publish_year"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                },
+                {
+                  "key": "offset",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Якщо `offset` справді зсуває вікно, друга сторінка не може містити записів першої."
+          }
+        },
+        {
+          "name": "26 · Сторінка: limit 10, offset 20",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"рівно 10 записів\", () => pm.expect(body.docs).to.have.lengthOf(10));",
+                  "pm.test(\"start = 20\", () => pm.expect(body.start).to.eql(20));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/search.json?q=title:\"The Hobbit\"&fields=key,title,author_name,first_publish_year&limit=10&offset=20",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "search.json"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "title:\"The Hobbit\""
+                },
+                {
+                  "key": "fields",
+                  "value": "key,title,author_name,first_publish_year"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "offset",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Той самий контракт посторінкового виводу з іншими значеннями."
+          }
+        },
+        {
+          "name": "27 · Від'ємний розмір сторінки — відхилено",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код класу 4xx — некоректний параметр\", () => pm.expect(pm.response.code, \"очікувався код класу 4xx\").to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/search.json?q=title:\"The Hobbit\"&limit=-5&offset=0",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "search.json"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "title:\"The Hobbit\""
+                },
+                {
+                  "key": "limit",
+                  "value": "-5"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "**Вимога:** некоректне значення параметра — помилка клієнта, клас 4xx. Сервіс повертає `422` з описом проблеми — вимогу виконано."
+          }
+        },
+        {
+          "name": "28 · Книга за ISBN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"відповідь у форматі JSON\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"));",
+                  "pm.test(\"назва заповнена\", () => pm.expect(pm.response.json().title).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/isbn/9780140328721.json",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "isbn",
+                "9780140328721.json"
+              ]
+            },
+            "description": "Відома книга за номером ISBN: очікуємо 200, JSON і заповнену назву."
+          }
+        },
+        {
+          "name": "29 · Невідомий ISBN — 404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"код 404 — книги немає\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{olUrl}}/isbn/0000000000000.json",
+              "host": [
+                "{{olUrl}}"
+              ],
+              "path": [
+                "isbn",
+                "0000000000000.json"
+              ]
+            },
+            "description": "**Вимога:** RFC 9110, розділ 15.5.5: ресурсу немає → `404 Not Found`.\n\nФормат тіла помилки не перевіряється: документація Open Library його не описує, а RFC 9110 (розділ 12.4.1) дозволяє серверу не зважати на `Accept`. Сторінка HTML у відповіді — не дефект."
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://restful-booker.herokuapp.com"
+    },
+    {
+      "key": "olUrl",
+      "value": "https://openlibrary.org"
+    },
+    {
+      "key": "username",
+      "value": "admin"
+    },
+    {
+      "key": "password",
+      "value": "password123"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "payload",
+      "value": ""
+    },
+    {
+      "key": "replacement",
+      "value": ""
+    },
+    {
+      "key": "current",
+      "value": ""
+    },
+    {
+      "key": "createdIds",
+      "value": "[]"
+    },
+    {
+      "key": "page1Keys",
+      "value": "[]"
+    }
+  ]
+}

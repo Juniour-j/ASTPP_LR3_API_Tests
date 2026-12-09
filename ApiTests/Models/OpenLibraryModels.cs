@@ -1,15 +1,10 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using System.Text.Json;
 
 namespace ApiTests.Models
 {
-    /// <summary>
-    /// Відповідь пошуку Open Library.
-    ///
-    /// NumFound — скільки знайдено всього, Start — зсув поточної
-    /// сторінки, Docs — самі знайдені записи. Саме ці три поля
-    /// дозволяють перевірити посторінковий вивід.
-    /// </summary>
+
     public class SearchResponse
     {
         [JsonPropertyName("numFound")]
@@ -22,11 +17,6 @@ namespace ApiTests.Models
         public List<SearchDoc> Docs { get; set; }
     }
 
-    /// <summary>
-    /// Один знайдений твір. Полів у відповіді значно більше, але
-    /// запит звужує їх параметром fields — описуємо лише ті, що
-    /// насправді перевіряємо.
-    /// </summary>
     public class SearchDoc
     {
         [JsonPropertyName("key")]
@@ -40,12 +30,11 @@ namespace ApiTests.Models
 
         [JsonPropertyName("first_publish_year")]
         public int? FirstPublishYear { get; set; }
+        
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement> ExtraFields { get; set; } = new Dictionary<string, JsonElement>();
     }
 
-    /// <summary>
-    /// Книга, отримана за номером ISBN (endpoint /isbn/{isbn}.json).
-    /// Описано лише ті поля, що перевіряються у сценаріях.
-    /// </summary>
     public class IsbnBook
     {
         [JsonPropertyName("title")]

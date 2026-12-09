@@ -6,54 +6,30 @@ using ApiTests.Models;
 namespace ApiTests.Support
 {
     /// <summary>
-    /// Пам'ять одного сценарію: те, що крок Given підготував, крок When
-    /// надіслав, а крок Then має перевірити.
-    ///
-    /// Чому окремий клас, а не статичні поля: Reqnroll створює новий
-    /// екземпляр цього класу для кожного сценарію й передає його в
-    /// конструктор класів кроків. Тому сценарії не бачать даних один
-    /// одного, і їх можна запускати паралельно. Статичне поле, навпаки,
-    /// було б спільним для всіх і давало б випадкові падіння.
+    /// Пам'ять одного сценарію
     /// </summary>
     public class ScenarioState
     {
-        /// <summary>Токен, отриманий у кроці авторизації.</summary>
+        /// <summary>авторизація отримали токен - записаои </summary>
         public string Token { get; set; }
 
-        /// <summary>Бронювання, яке підготував крок Given і надішле крок When.</summary>
         public Booking RequestBooking { get; set; }
-
-        /// <summary>Готовий текст JSON для негативних сценаріїв.</summary>
         public string RequestJson { get; set; }
 
-        /// <summary>
-        /// Дані, якими сценарій замінює бронювання у кроці PUT.
-        /// Зберігаються окремо від RequestBooking, щоб перевірка могла
-        /// порівняти результат саме із заміною, а не з початковими даними.
-        /// </summary>
         public Booking ReplacementBooking { get; set; }
 
         /// <summary>
-        /// Імена полів, які сценарій змінив частковим оновленням PATCH.
-        /// Потрібні перевірці «решта полів лишилася незмінною»: вона
-        /// порівнює всі поля, крім перелічених тут.
+        /// штука для перевірки PATCH
         /// </summary>
         public List<string> PatchedFields { get; private set; }
-
-        /// <summary>Перша сторінка пошуку — для порівняння з наступною.</summary>
         public SearchResponse FirstPage { get; set; }
 
         /// <summary>Ідентифікатор бронювання, з яким працює сценарій.</summary>
         public int? BookingId { get; set; }
 
-        /// <summary>
-        /// Усе, що сценарій створив на сервері. Після сценарію хуки
-        /// видаляють ці записи, щоб прогін не залишав по собі смітника
-        /// і щоб повторний запуск давав той самий результат.
-        /// </summary>
         public List<int> CreatedBookingIds { get; private set; }
 
-        /// <summary>Остання відповідь сервера: код, тіло, тип вмісту.</summary>
+       
         public ApiResponse LastResponse { get; set; }
 
         public CreateBookingResponse LastCreateResult { get; set; }
@@ -74,14 +50,6 @@ namespace ApiTests.Support
             PatchedFields = new List<string>();
         }
 
-        /// <summary>
-        /// Повернути ідентифікатор бронювання або впасти з явним
-        /// повідомленням про невиконану передумову.
-        ///
-        /// Той самий підхід, що й у ЛР2: якщо підготовка сценарію не
-        /// склалася, падіння має прямо про це сказати, а не виглядати
-        /// як знайдений дефект.
-        /// </summary>
         public int RequireBookingId()
         {
             if (!BookingId.HasValue)
@@ -93,8 +61,6 @@ namespace ApiTests.Support
 
             return BookingId.Value;
         }
-
-        /// <summary>Повернути токен або впасти з явним повідомленням.</summary>
         public string RequireToken()
         {
             if (string.IsNullOrEmpty(Token))
@@ -107,7 +73,7 @@ namespace ApiTests.Support
             return Token;
         }
 
-        /// <summary>Повернути останню відповідь або впасти з явним повідомленням.</summary>
+        
         public ApiResponse RequireLastResponse()
         {
             if (LastResponse == null)
